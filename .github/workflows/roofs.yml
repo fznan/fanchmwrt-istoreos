@@ -1,4 +1,4 @@
-name: Build FanchmWrt‑iStoreOS armsr‑armv8 + Amlogic images
+name: Build FanchmWrt-iStoreOS armsr-armv8 + Amlogic images
 on:
   workflow_dispatch:
   schedule:
@@ -10,19 +10,19 @@ env:
   TARGET: armsr
   SUBTARGET: armv8
   PROFILE: Generic
-  ROOTFS_PATTERN: openwrt/bin/targets/armsr/armv8/openwrt‑armsr‑armv8‑generic‑rootfs.tar.gz
+  ROOTFS_PATTERN: openwrt/bin/targets/armsr/armv8/openwrt-armsr-armv8-generic-rootfs.tar.gz
   OPHUB_ACTION_REPO: ophub/amlogic-s9xxx-openwrt
   OPHUB_ACTION_TAG: main
 
 jobs:
   build_rootfs:
     name: Compile OpenWrt rootfs
-    runs‑on: ubuntu‑24.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Install build dependencies
         run: |
-          sudo apt‑get update
-          sudo apt‑get install -y build‑essential flex bison gawk python3 python3‑venv git curl wget rsync unzip libncurses‑dev libssl‑dev zlib1g‑dev file
+          sudo apt-get update
+          sudo apt-get install -y build-essential flex bison gawk python3 python3-venv git curl wget rsync unzip libncurses-dev libssl-dev zlib1g-dev file
 
       - name: Checkout current repo
         uses: actions/checkout@v4
@@ -36,16 +36,16 @@ jobs:
         run: |
           cd openwrt
           cat > feeds.conf.default <<'EOF'
-src‑git packages https://git.openwrt.org/feed/packages.git
-src‑git luci https://git.openwrt.org/project/luci.git
-src‑git routing https://git.openwrt.org/feed/routing.git
-src‑git telephony https://git.openwrt.org/feed/telephony.git
-src‑git video https://github.com/openwrt/video.git
-src‑git fanchmwrt https://github.com/fanchmwrt/fanchmwrt‑packages.git
-src‑git istore https://github.com/linkease/istore.git;main
-src‑git nas https://github.com/linkease/nas‑packages.git;master
-src‑git nas_luci https://github.com/linkease/nas‑packages‑luci.git;main
-src‑git amlogic https://github.com/ophub/luci‑app‑amlogic.git;main
+src-git packages https://git.openwrt.org/feed/packages.git
+src-git luci https://git.openwrt.org/project/luci.git
+src-git routing https://git.openwrt.org/feed/routing.git
+src-git telephony https://git.openwrt.org/feed/telephony.git
+src-git video https://github.com/openwrt/video.git
+src-git fanchmwrt https://github.com/fanchmwrt/fanchmwrt-packages.git
+src-git istore https://github.com/linkease/istore.git;main
+src-git nas https://github.com/linkease/nas-packages.git;master
+src-git nas_luci https://github.com/linkease/nas-packages-luci.git;main
+src-git amlogic https://github.com/ophub/luci-app-amlogic.git;main
 EOF
 
       - name: Feeds update & install
@@ -58,33 +58,33 @@ EOF
         run: |
           cd openwrt
           make defconfig
-          # Target armsr‑armv8 generic
+          # Target armsr-armv8 generic
           echo "CONFIG_TARGET_armsr=y" >> .config
           echo "CONFIG_TARGET_armsr_armv8=y" >> .config
           echo "CONFIG_TARGET_armsr_armv8_Generic=y" >> .config
 
           # Base LuCI & iStore + quickstart
           echo "CONFIG_PACKAGE_luci=y" >> .config
-          echo "CONFIG_PACKAGE_luci‑compat=y" >> .config
-          echo "CONFIG_PACKAGE_luci‑app‑store=y" >> .config
-          echo "CONFIG_PACKAGE_luci‑app‑quickstart=y" >> .config
-          echo "CONFIG_PACKAGE_luci‑i18n‑quickstart‑zh‑cn=y" >> .config
-          echo "CONFIG_PACKAGE_luci‑i18n‑store‑zh‑cn=y" >> .config
+          echo "CONFIG_PACKAGE_luci-compat=y" >> .config
+          echo "CONFIG_PACKAGE_luci-app-store=y" >> .config
+          echo "CONFIG_PACKAGE_luci-app-quickstart=y" >> .config
+          echo "CONFIG_PACKAGE_luci-i18n-quickstart-zh-cn=y" >> .config
+          echo "CONFIG_PACKAGE_luci-i18n-store-zh-cn=y" >> .config
 
-          # luci‑app‑amlogic
-          echo "CONFIG_PACKAGE_luci‑app‑amlogic=y" >> .config
+          # luci-app-amlogic
+          echo "CONFIG_PACKAGE_luci-app-amlogic=y" >> .config
 
           # 【限速仅集成依赖软件包，不集成任何脚本】
-          echo "CONFIG_PACKAGE_iproute2‑tc=y" >> .config
+          echo "CONFIG_PACKAGE_iproute2-tc=y" >> .config
           echo "CONFIG_PACKAGE_nftables=y" >> .config
           echo "CONFIG_PACKAGE_cron=y" >> .config
-          echo "CONFIG_PACKAGE_kmod‑sched‑htb=y" >> .config
-          echo "CONFIG_PACKAGE_kmod‑nft‑core=y" >> .config
+          echo "CONFIG_PACKAGE_kmod-sched-htb=y" >> .config
+          echo "CONFIG_PACKAGE_kmod-nft-core=y" >> .config
 
           # common dependency
           echo "CONFIG_PACKAGE_curl=y" >> .config
-          echo "CONFIG_PACKAGE_xz‑utils=y" >> .config
-          echo "CONFIG_PACKAGE_ip‑full=y" >> .config
+          echo "CONFIG_PACKAGE_xz-utils=y" >> .config
+          echo "CONFIG_PACKAGE_ip-full=y" >> .config
 
           make defconfig
           cat .config
@@ -100,34 +100,34 @@ EOF
           make -j$(nproc) V=s
 
       - name: Upload rootfs as artifact
-        uses: actions/upload‑artifact@v4
+        uses: actions/upload-artifact@v4
         with:
-          name: openwrt‑armsr‑armv8‑rootfs
+          name: openwrt-armsr-armv8-rootfs
           path: ${{ env.ROOTFS_PATTERN }}
-          retention‑days: 14
+          retention-days: 14
 
   build_amlogic_images:
-    name: Build B863AV3.1‑M2 / E900V22C firmware
+    name: Build B863AV3.1-M2 / E900V22C firmware
     needs: build_rootfs
-    runs‑on: ubuntu‑24.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Download compiled rootfs artifact
-        uses: actions/download‑artifact@v4
+        uses: actions/download-artifact@v4
         with:
-          name: openwrt‑armsr‑armv8‑rootfs
+          name: openwrt-armsr-armv8-rootfs
 
-      - name: Ophub build action for B863AV3.1‑M2 & E900V22C
+      - name: Ophub build action for B863AV3.1-M2 & E900V22C
         uses: ${{ env.OPHUB_ACTION_REPO }}/.github/actions/build_openwrt@${{ env.OPHUB_ACTION_TAG }}
         with:
-          openwrt_rootfs_file: ./openwrt‑armsr‑armv8‑generic‑rootfs.tar.gz
-          amlogic_model: B863AV3.1‑M2,E900V22C
-          openwrt_suffix: fanchmwrt‑istoreos
-          kernel_repo: ophub/amlogic‑s9xxx‑kernel
-          kernel_tag: 6.6‑flippy
+          openwrt_rootfs_file: ./openwrt-armsr-armv8-generic-rootfs.tar.gz
+          amlogic_model: B863AV3.1-M2,E900V22C
+          openwrt_suffix: fanchmwrt-istoreos
+          kernel_repo: ophub/amlogic-s9xxx-kernel
+          kernel_tag: 6.6-flippy
 
       - name: Upload Amlogic firmware artifacts
-        uses: actions/upload‑artifact@v4
+        uses: actions/upload-artifact@v4
         with:
-          name: amlogic‑firmware‑images
+          name: amlogic-firmware-images
           path: ./out/*.img.gz
-          retention‑days: 14
+          retention-days: 14
