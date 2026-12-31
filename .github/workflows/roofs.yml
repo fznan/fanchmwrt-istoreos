@@ -1,1 +1,103 @@
+name: Build FanchmWrt-istoreos armsr rootfs
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 * * 0'
 
+env:
+  FANCHMRT_SRC: https://github.com/fanchmwrt/fanchmwrt.git
+  BRANCH: main
+  TARGET: armsr
+  SUBTARGET: armv8
+  PROFILE: Generic
+  OUTPUT_GLOB: openwrt/bin/targets/armsr/armv8/*generic-rootfs.tar.gz
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt update
+          sudo apt install -y build-essential flex bison gawk python3 python3-pip python3-venv git curl wget rsync unzip libncurses-dev libssl-dev zlib1g-dev file
+
+      - name: Clone FanchmWrt
+        run: |
+          git clone --depth 1 -b ${{ env.BRANCH }} ${{ env.FANCHMRT_SRC }} openwrt
+          cd openwrt
+
+      - name: Patch feeds.conf.default
+        run: |
+          cd openwrt
+          # 先清空重复 istore 行，追加三条标准 feed
+          cat > feeds.conf.tmp <<'EOF'
+src-git packages https://git.openwrt.org/feed/packages.git
+src-git luci https://git.openwrt.org/project/luci.git
+src-git routing https://git.openwrt.org/feed/routing.git
+src-git telephony https://git.openwrt.org/feed/telephony.git
+src-git video https://github.com/openwrt/video.git
+src-git fanchmwrt https://github.com/fanchmwrt/fanchmwrt-packages.git
+src-git istore https://github.com/linkease/istore.git;main
+src-git nas https://github.com/linkease/nas-packages.git;master
+src-git nas_luci https://github.com/linkease/nas-packages-luci.git;main
+EOF
+          mv feeds.conf.tmp feeds.conf.default
+
+      - name: Update & Install feeds
+        run: |
+          cd openwrt
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Generate .config (armsr + istore + quickstart)
+        run: |
+          cd openwrt
+          make defconfig
+          make menuconfig -j1 <<EOF
+4
+1
+1
+1
+y
+y
+y
+y
+y
+y
+y
+y
+y
+EOF
+          # 程序化设置 target / subtarget / profile
+          echo "CONFIG_TARGET_armsr=y" >> .config
+          echo "CONFIG_TARGET_armsr_armv8=y" >> .config
+          echo "CONFIG_TARGET_armsr_armv8_Generic=y" >> .config
+          # 基础依赖 + istore + quickstart
+          echo "CONFIG_PACKAGE_luci=y" >> .config
+          echo "CONFIG_PACKAGE_luci-compat=y" >> .config
+          echo "CONFIG_PACKAGE_luci-app-store=y" >> .config
+          echo "CONFIG_PACKAGE_luci-app-quickstart=y" >> .config
+          echo "CONFIG_PACKAGE_luci-i18n-quickstart-zh-cn=y" >> .config
+          echo "CONFIG_PACKAGE_curl=y" >> .config
+          echo "CONFIG_PACKAGE_xz-utils=y" >> .config
+          echo "CONFIG_PACKAGE_nftables=y" >> .config
+          echo "CONFIG_PACKAGE_ip-full=y" >> .config
+          make defconfig
+          cat .config
+
+      - name: Download source
+        run: |
+          cd openwrt
+          make download -j$(nproc)
+
+      - name: Compile
+        run: |
+          cd openwrt
+          make -j$(nproc) V=s
+
+      - name: Upload rootfs artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fanchmrt-armsr-armv8-rootfs
+          path: ${{ env.OUTPUT_GLOB }}
+          retention-days: 7
